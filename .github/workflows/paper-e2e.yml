@@ -77,7 +77,7 @@ jobs:
           # and the tarball must carry a provenance attestation made by the release workflow of
           # okocraft/public-ops, so the repository cannot point this job at other code.
           version="$(node -p "JSON.parse(require('fs').readFileSync(process.env.CONFIG, 'utf8')).paperE2e ?? ''")"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "\"paperE2e\" in $CONFIG must be a version such as 0.2.0, got: $version"; exit 1; }
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "\"paperE2e\" in $CONFIG must be a version such as 0.2.0, got: $version"; exit 1; }
           file="okocraft-paper-e2e-$version.tgz"
           mkdir -p "$RUNNER_TEMP/paper-e2e"
           gh release download "paper-e2e-v$version" -R okocraft/public-ops -p "$file" -D "$RUNNER_TEMP/paper-e2e"
