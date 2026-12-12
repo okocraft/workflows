@@ -92,6 +92,12 @@ jobs:
             ${{ inputs.e2e-dir }}/.e2e/server
             ${{ inputs.e2e-dir }}/.e2e/proxy
           key: paper-e2e-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', format('{0}/e2e.config.json', inputs.e2e-dir)) }}
+      - name: Check the scenarios (format, lint, types, plan)
+        working-directory: ${{ inputs.e2e-dir }}
+        env:
+          TARBALL: ${{ steps.tool.outputs.tarball }}
+          npm_config_ignore_scripts: "true"
+        run: npm exec --yes --package="$TARBALL" -- paper-e2e check
       - name: Run the scenarios
         working-directory: ${{ inputs.e2e-dir }}
         env:
