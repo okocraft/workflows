@@ -110,6 +110,13 @@ jobs:
           args=(--parallel "$PARALLEL")
           for id in $ONLY; do args+=(--only "$id"); done
           npm exec --yes --package="$TARBALL" -- paper-e2e run "${args[@]}"
+      - name: Control run (the plugin is not installed; every scenario must have a check that fails)
+        working-directory: ${{ inputs.e2e-dir }}
+        env:
+          PARALLEL: ${{ inputs.parallel }}
+          TARBALL: ${{ steps.tool.outputs.tarball }}
+          npm_config_ignore_scripts: "true"
+        run: npm exec --yes --package="$TARBALL" -- paper-e2e run --control --parallel "$PARALLEL" --out .e2e/control-report
       - name: Show the report
         if: ${{ always() }}
         working-directory: ${{ inputs.e2e-dir }}
@@ -120,4 +127,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paper-e2e-report
-          path: ${{ inputs.e2e-dir }}/.e2e/report
+          path: |
+            ${{ inputs.e2e-dir }}/.e2e/report
+            ${{ inputs.e2e-dir }}/.e2e/control-report
