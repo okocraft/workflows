@@ -1,7 +1,7 @@
 name: Paper E2E
 # End-to-end tests of a Paper or Velocity plugin on a real server with `paper-e2e`
-# (https://github.com/okocraft/public-ops/tree/main/paper-e2e). The repository keeps its scenarios in
-# `e2e/` (created by `paper-e2e init`). Meant to be started by hand before a release.
+# (https://github.com/okocraft/public-ops/tree/main/paper-e2e). The repository keeps its scenarios and
+# `e2e/e2e.config.json` (created by `paper-e2e init`) and installs nothing. Meant to be started by hand before a release.
 on:
   workflow_call:
     inputs:
@@ -64,16 +64,26 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew ${{ inputs.build-arguments }}
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          working-directory: ${{ inputs.e2e-dir }}
-          runtime: node@${{ inputs.node-version }}
-          cache: true
-          save-cache: false
-          require-lockfile: true
-      - name: Install the E2E tooling
-        working-directory: ${{ inputs.e2e-dir }}
-        run: pnpm install --frozen-lockfile
+          node-version: ${{ inputs.node-version }}
+      - name: Fetch and verify paper-e2e
+        id: tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIG: ${{ inputs.e2e-dir }}/e2e.config.json
+        run: |
+          # The repository only names a version. The URL is built here, from a validated version,
+          # and the tarball must carry a provenance attestation made by the release workflow of
+          # okocraft/public-ops, so the repository cannot point this job at other code.
+          version="$(node -p "JSON.parse(require('fs').readFileSync(process.env.CONFIG, 'utf8')).paperE2e ?? ''")"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "\"paperE2e\" in $CONFIG must be a version such as 0.2.0, got: $version"; exit 1; }
+          file="okocraft-paper-e2e-$version.tgz"
+          mkdir -p "$RUNNER_TEMP/paper-e2e"
+          gh release download "paper-e2e-v$version" -R okocraft/public-ops -p "$file" -D "$RUNNER_TEMP/paper-e2e"
+          gh attestation verify "$RUNNER_TEMP/paper-e2e/$file" -R okocraft/public-ops \
+            --signer-workflow okocraft/public-ops/.github/workflows/paper-e2e-release.yml
+          echo "tarball=$RUNNER_TEMP/paper-e2e/$file" >> "$GITHUB_OUTPUT"
       - name: Cache Paper, Velocity and the downloaded plugins
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -88,10 +98,12 @@ jobs:
           JAVA_HOME: ${{ env.JAVA_HOME }}
           ONLY: ${{ inputs.only }}
           PARALLEL: ${{ inputs.parallel }}
+          TARBALL: ${{ steps.tool.outputs.tarball }}
+          npm_config_ignore_scripts: "true"
         run: |
           args=(--parallel "$PARALLEL")
           for id in $ONLY; do args+=(--only "$id"); done
-          pnpm exec paper-e2e run "${args[@]}"
+          npm exec --yes --package="$TARBALL" -- paper-e2e run "${args[@]}"
       - name: Show the report
         if: ${{ always() }}
         working-directory: ${{ inputs.e2e-dir }}
