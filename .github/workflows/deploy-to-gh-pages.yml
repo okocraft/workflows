@@ -36,10 +36,10 @@ jobs:
         run: mkdir staging
       - name: Copy to versioned page
         if: ${{ inputs.versioned-page }}
-        run: cp -r source staging/${{ inputs.project-version }}
+        run: cp -R source staging/${{ inputs.project-version }}
       - name: Copy to latest
         if: ${{ inputs.update-latest }}
-        run: cp -r source staging/latest
+        run: cp -R source staging/latest
       - name: Deploy to GitHub Pages
         uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
