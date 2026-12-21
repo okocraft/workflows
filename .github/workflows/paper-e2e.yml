@@ -110,13 +110,32 @@ jobs:
           args=(--parallel "$PARALLEL")
           for id in $ONLY; do args+=(--only "$id"); done
           npm exec --yes --package="$TARBALL" -- paper-e2e run "${args[@]}"
+      # The control run starts the scenarios without the plugin, so its result does not depend on the plugin code.
+      # It only changes with the scenarios and what they run on, which the key hashes (the jars and the Paper build are
+      # the ones the normal run just downloaded). Only a passed control run is saved. A manual run always repeats it.
+      - name: Restore the result of the control run
+        id: control-cache
+        if: ${{ github.event_name != 'workflow_dispatch' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ inputs.e2e-dir }}/.e2e/control-passed
+          key: paper-e2e-control-${{ runner.os }}-${{ inputs.java-version }}-${{ inputs.node-version }}-${{ hashFiles(format('{0}/*.ts', inputs.e2e-dir), format('{0}/e2e.config.json', inputs.e2e-dir), 'gradle/libs.versions.toml', format('{0}/.e2e/cache/*.jar', inputs.e2e-dir), format('{0}/.e2e/server/.e2e-paper', inputs.e2e-dir)) }}
       - name: Control run (the plugin is not installed; every scenario must have a check that fails)
+        if: ${{ steps.control-cache.outputs.cache-hit != 'true' }}
         working-directory: ${{ inputs.e2e-dir }}
         env:
           PARALLEL: ${{ inputs.parallel }}
           TARBALL: ${{ steps.tool.outputs.tarball }}
           npm_config_ignore_scripts: "true"
-        run: npm exec --yes --package="$TARBALL" -- paper-e2e run --control --parallel "$PARALLEL" --out .e2e/control-report
+        run: |
+          npm exec --yes --package="$TARBALL" -- paper-e2e run --control --parallel "$PARALLEL" --out .e2e/control-report
+          touch .e2e/control-passed
+      - name: Save the result of the control run
+        if: ${{ github.event_name != 'workflow_dispatch' && steps.control-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ inputs.e2e-dir }}/.e2e/control-passed
+          key: ${{ steps.control-cache.outputs.cache-primary-key }}
       - name: Show the report
         if: ${{ always() }}
         working-directory: ${{ inputs.e2e-dir }}
