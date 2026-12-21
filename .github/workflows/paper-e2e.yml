@@ -28,7 +28,7 @@ on:
         description: "Scenarios at the same time (each Paper server takes about 1 GB)"
         required: false
         type: string
-        default: "2"
+        default: "6"
       only:
         description: "Space separated scenario ids to run (default: all)"
         required: false
